@@ -1,0 +1,685 @@
+--[[
+	CELESTIAL SURVIVALX  (99 Nights in the Forest)
+	Owner: Yadsan_GodVerse
+	Discord: https://discord.gg/gW65gk7tg
+	Original code written for Celestial. Keyless.
+]]
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local Lighting = game:GetService("Lighting")
+local TeleportService = game:GetService("TeleportService")
+local lp = Players.LocalPlayer
+local DISCORD = "https://discord.gg/gW65gk7tg"
+
+local genv = (getgenv and getgenv()) or _G
+if genv.CelestialSurvivalX then pcall(genv.CelestialSurvivalX) end
+
+local conns, undo = {}, {}
+local function bind(c) conns[#conns + 1] = c return c end
+local function notify(t, m)
+	pcall(function() game:GetService("StarterGui"):SetCore("SendNotification", { Title = t, Text = m, Duration = 4 }) end)
+end
+local function char() return lp.Character end
+local function hum() local c = char() return c and c:FindFirstChildOfClass("Humanoid") end
+local function root() local c = char() return c and c:FindFirstChild("HumanoidRootPart") end
+
+------------------------------------------------------------------ UI
+local C = { bg = Color3.fromRGB(14, 17, 30), side = Color3.fromRGB(20, 24, 42), card = Color3.fromRGB(28, 33, 56), acc = Color3.fromRGB(88, 140, 255), text = Color3.fromRGB(235, 240, 255), dim = Color3.fromRGB(140, 150, 180), on = Color3.fromRGB(70, 210, 140) }
+local function mk(class, props, parent)
+	local o = Instance.new(class)
+	for k, v in pairs(props) do o[k] = v end
+	o.Parent = parent
+	return o
+end
+local function round(o, r) mk("UICorner", { CornerRadius = UDim.new(0, r or 8) }, o) end
+local function label(parent, text, size, color, font, props)
+	local p = { BackgroundTransparency = 1, Text = text, TextSize = size or 13, TextColor3 = color or C.text, Font = font or Enum.Font.GothamMedium, TextXAlignment = Enum.TextXAlignment.Left }
+	for k, v in pairs(props or {}) do p[k] = v end
+	return mk("TextLabel", p, parent)
+end
+
+local gui = mk("ScreenGui", { Name = "CelestialSurvivalX", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 50 }, nil)
+do
+	local ok = pcall(function() gui.Parent = (gethui and gethui()) or game:GetService("CoreGui") end)
+	if not ok or not gui.Parent then gui.Parent = lp:WaitForChild("PlayerGui") end
+end
+local win = mk("Frame", { BackgroundColor3 = C.bg, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(520, 320) }, gui)
+round(win, 14)
+mk("UIStroke", { Color = C.acc, Transparency = 0.5, Thickness = 1.5 }, win)
+local cam = workspace.CurrentCamera
+if cam and cam.ViewportSize.X < 640 then win.Size = UDim2.fromOffset(math.floor(cam.ViewportSize.X * 0.9), 300) end
+
+local top = mk("Frame", { BackgroundColor3 = C.side, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 36) }, win)
+round(top, 14)
+mk("Frame", { BackgroundColor3 = C.side, BorderSizePixel = 0, Position = UDim2.new(0, 0, 1, -12), Size = UDim2.new(1, 0, 0, 12) }, top)
+label(top, "CELESTIAL SURVIVALX", 14, C.text, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -100, 1, 0) })
+local function topBtn(txt, x)
+	local b = mk("TextButton", { Text = txt, Font = Enum.Font.GothamBlack, TextSize = 14, TextColor3 = C.text, BackgroundColor3 = C.card, BorderSizePixel = 0, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, x, 0.5, 0), Size = UDim2.fromOffset(28, 24) }, top)
+	round(b, 7)
+	return b
+end
+local closeB, minB = topBtn("X", -8), topBtn("-", -42)
+
+-- dragging
+do
+	local dragging, start, startPos
+	bind(top.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			dragging, start, startPos = true, i.Position, win.Position
+		end
+	end))
+	bind(UIS.InputChanged:Connect(function(i)
+		if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+			local d = i.Position - start
+			win.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+		end
+	end))
+	bind(UIS.InputEnded:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then dragging = false end
+	end))
+end
+
+local side = mk("ScrollingFrame", { BackgroundColor3 = C.side, BorderSizePixel = 0, Position = UDim2.fromOffset(8, 44), Size = UDim2.new(0, 110, 1, -52), ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y }, win)
+round(side, 10)
+mk("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }, side)
+mk("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }, side)
+local content = mk("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(126, 44), Size = UDim2.new(1, -134, 1, -52) }, win)
+
+local tabs, current = {}, nil
+local function addTab(name, order)
+	local page = mk("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ScrollBarThickness = 3, ScrollBarImageColor3 = C.acc, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = false }, content)
+	mk("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, page)
+	mk("UIPadding", { PaddingRight = UDim.new(0, 6), PaddingBottom = UDim.new(0, 8) }, page)
+	local b = mk("TextButton", { Text = name, Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = C.dim, BackgroundColor3 = C.card, BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 30), LayoutOrder = order }, side)
+	round(b, 8)
+	local t = { page = page, btn = b, n = 0 }
+	tabs[name] = t
+	b.MouseButton1Click:Connect(function()
+		for _, o in pairs(tabs) do o.page.Visible = false o.btn.BackgroundTransparency = 1 o.btn.TextColor3 = C.dim end
+		page.Visible = true b.BackgroundTransparency = 0 b.TextColor3 = C.text
+		current = name
+	end)
+	return t
+end
+local function row(tab, h)
+	tab.n = tab.n + 1
+	local f = mk("Frame", { BackgroundColor3 = C.card, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, h or 36), LayoutOrder = tab.n }, tab.page)
+	round(f, 9)
+	return f
+end
+local function header(tab, text)
+	tab.n = tab.n + 1
+	label(tab.page, text, 11, C.dim, Enum.Font.GothamBold, { Size = UDim2.new(1, 0, 0, 16), LayoutOrder = tab.n })
+end
+local function note(tab, text, h)
+	local f = row(tab, h or 40)
+	label(f, text, 11, C.dim, Enum.Font.Gotham, { Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -20, 1, 0), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Center })
+end
+local function button(tab, text, cb)
+	local f = row(tab, 34)
+	local b = mk("TextButton", { Text = text, Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = C.text, BackgroundColor3 = C.acc, BorderSizePixel = 0, Size = UDim2.new(1, -12, 1, -8), Position = UDim2.fromOffset(6, 4) }, f)
+	round(b, 7)
+	b.MouseButton1Click:Connect(function() local ok, e = pcall(cb) if not ok then notify("SurvivalX", tostring(e):sub(1, 80)) end end)
+	return b
+end
+local function toggle(tab, text, cb, default)
+	local f = row(tab, 36)
+	label(f, text, 13, C.text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -70, 1, 0) })
+	local sw = mk("TextButton", { Text = "", AutoButtonColor = false, BackgroundColor3 = Color3.fromRGB(60, 66, 96), BorderSizePixel = 0, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(42, 22) }, f)
+	round(sw, 11)
+	local dot = mk("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Position = UDim2.fromOffset(2, 2), Size = UDim2.fromOffset(18, 18) }, sw)
+	round(dot, 9)
+	local state = false
+	local function set(v)
+		state = v
+		sw.BackgroundColor3 = v and C.on or Color3.fromRGB(60, 66, 96)
+		dot.Position = v and UDim2.fromOffset(22, 2) or UDim2.fromOffset(2, 2)
+		local ok, e = pcall(cb, v)
+		if not ok then notify("SurvivalX", tostring(e):sub(1, 80)) end
+	end
+	sw.MouseButton1Click:Connect(function() set(not state) end)
+	if default then set(true) end
+	return { Set = set }
+end
+local function slider(tab, text, min, max, def, cb)
+	local f = row(tab, 48)
+	local lab = label(f, text .. ": " .. def, 12, C.text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(10, 4), Size = UDim2.new(1, -20, 0, 18) })
+	local bar = mk("Frame", { BackgroundColor3 = Color3.fromRGB(50, 56, 86), BorderSizePixel = 0, Position = UDim2.fromOffset(10, 32), Size = UDim2.new(1, -20, 0, 6) }, f)
+	round(bar, 3)
+	local fill = mk("Frame", { BackgroundColor3 = C.acc, BorderSizePixel = 0, Size = UDim2.fromScale((def - min) / (max - min), 1) }, bar)
+	round(fill, 3)
+	local hit = mk("TextButton", { Text = "", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, -10), Size = UDim2.new(1, 0, 1, 20) }, bar)
+	local dragging = false
+	local function upd(x)
+		local a = math.clamp((x - bar.AbsolutePosition.X) / math.max(1, bar.AbsoluteSize.X), 0, 1)
+		local v = math.floor(min + (max - min) * a + 0.5)
+		fill.Size = UDim2.fromScale(a, 1)
+		lab.Text = text .. ": " .. v
+		pcall(cb, v)
+	end
+	hit.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then dragging = true upd(i.Position.X) end
+	end)
+	bind(UIS.InputChanged:Connect(function(i)
+		if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then upd(i.Position.X) end
+	end))
+	bind(UIS.InputEnded:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then dragging = false end
+	end))
+end
+-- picker: tap to cycle through a list
+local function picker(tab, text, getList, onPick)
+	local f = row(tab, 36)
+	label(f, text, 13, C.text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(10, 0), Size = UDim2.new(0.4, 0, 1, 0) })
+	local b = mk("TextButton", { Text = "tap to pick", Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = C.text, BackgroundColor3 = Color3.fromRGB(44, 50, 80), BorderSizePixel = 0, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.new(0.55, 0, 0, 26), TextTruncate = Enum.TextTruncate.AtEnd }, f)
+	round(b, 7)
+	local idx = 0
+	b.MouseButton1Click:Connect(function()
+		local list = getList()
+		if #list == 0 then b.Text = "none found" return end
+		idx = idx % #list + 1
+		b.Text = list[idx]
+		onPick(list[idx])
+	end)
+	return b
+end
+
+closeB.MouseButton1Click:Connect(function() if genv.CelestialSurvivalX then genv.CelestialSurvivalX() end end)
+local minimized = false
+minB.MouseButton1Click:Connect(function()
+	minimized = not minimized
+	side.Visible, content.Visible = not minimized, not minimized
+	win.Size = minimized and UDim2.fromOffset(win.Size.X.Offset, 36) or UDim2.fromOffset(win.Size.X.Offset, 320)
+end)
+bind(UIS.InputBegan:Connect(function(i, gp)
+	if not gp and i.KeyCode == Enum.KeyCode.RightControl then gui.Enabled = not gui.Enabled end
+end))
+
+------------------------------------------------------------------ helpers
+local function findFolder(names)
+	for _, n in ipairs(names) do
+		local f = workspace:FindFirstChild(n)
+		if f then return f end
+	end
+	for _, n in ipairs(names) do
+		local f = workspace:FindFirstChild(n, true)
+		if f then return f end
+	end
+end
+local function partOf(o)
+	if o:IsA("BasePart") then return o end
+	if o:IsA("Model") then return o.PrimaryPart or o:FindFirstChildWhichIsA("BasePart", true) end
+end
+local function posOf(o) local p = partOf(o) return p and p.Position end
+local function itemsFolder() return findFolder({ "Items", "ItemsFolder", "Loot", "Drops" }) end
+local function itemNames()
+	local f, seen, out = itemsFolder(), {}, {}
+	if f then
+		for _, o in ipairs(f:GetChildren()) do
+			if not seen[o.Name] then seen[o.Name] = true out[#out + 1] = o.Name end
+		end
+	end
+	table.sort(out)
+	return out
+end
+local function tpTo(pos)
+	local r = root()
+	if r and pos then r.CFrame = CFrame.new(pos + Vector3.new(0, 4, 0)) end
+end
+
+------------------------------------------------------------------ GAME REMOTES (99 Nights) - beta
+local RS = game:GetService("ReplicatedStorage")
+local function remote(name)
+	local f = RS:FindFirstChild("RemoteEvents")
+	return f and f:FindFirstChild(name)
+end
+local function fire(name, ...)
+	local r = remote(name)
+	if not r then return false end
+	local a = { ... }
+	if r:IsA("RemoteFunction") then return pcall(function() return r:InvokeServer(table.unpack(a)) end) end
+	return pcall(function() r:FireServer(table.unpack(a)) end)
+end
+local function campfirePos()
+	local f = findFolder({ "MainFire", "Campfire", "CampFire" })
+	return f and posOf(f)
+end
+local function enemies()
+	local out = {}
+	local f = workspace:FindFirstChild("Characters")
+	if f then
+		for _, m in ipairs(f:GetChildren()) do
+			if m:IsA("Model") and not Players:GetPlayerFromCharacter(m) and m:FindFirstChildOfClass("Humanoid") then out[#out + 1] = m end
+		end
+	end
+	return out
+end
+local function chests()
+	local out, f = {}, itemsFolder()
+	if f then
+		for _, o in ipairs(f:GetChildren()) do
+			if o.Name:lower():find("chest") then out[#out + 1] = o end
+		end
+	end
+	return out
+end
+-- move one item using the game's own drag remotes, then drop it at a spot
+local function moveItem(o, cf)
+	fire("RequestStartDraggingItem", o)
+	pcall(function()
+		if o:IsA("Model") then o:PivotTo(cf) elseif o:IsA("BasePart") then o.CFrame = cf end
+	end)
+	fire("StopDraggingItem", o)
+end
+
+------------------------------------------------------------------ HOME
+local home = addTab("Home", 1)
+header(home, "CELESTIAL SURVIVALX")
+note(home, "Keyless hub for 99 Nights in the Forest.\nOwner: Yadsan_GodVerse", 44)
+note(home, "Discord: " .. DISCORD, 30)
+button(home, "Copy Discord link", function()
+	if setclipboard then setclipboard(DISCORD) notify("Discord", "Link copied") else notify("Discord", DISCORD) end
+end)
+note(home, "Tip: on PC press Right Ctrl to hide or show this window. Not every feature works in every update of the game.", 52)
+
+------------------------------------------------------------------ MAIN
+local main = addTab("Main", 2)
+header(main, "MOVEMENT")
+local wantSpeed, wantJump
+slider(main, "Walk speed", 16, 200, 16, function(v) wantSpeed = v end)
+slider(main, "Jump power", 50, 300, 50, function(v) wantJump = v end)
+bind(RunService.Heartbeat:Connect(function()
+	local h = hum()
+	if not h then return end
+	if wantSpeed and wantSpeed ~= 16 then h.WalkSpeed = wantSpeed end
+	if wantJump and wantJump ~= 50 then h.UseJumpPower = true h.JumpPower = wantJump end
+end))
+local infJump = false
+toggle(main, "Infinite jump", function(v) infJump = v end)
+bind(UIS.JumpRequest:Connect(function()
+	if infJump then local h = hum() if h then h:ChangeState(Enum.HumanoidStateType.Jumping) end end
+end))
+local noclip = false
+toggle(main, "Noclip", function(v) noclip = v end)
+bind(RunService.Stepped:Connect(function()
+	if not noclip then return end
+	local c = char()
+	if c then for _, p in ipairs(c:GetDescendants()) do if p:IsA("BasePart") and p.CanCollide then p.CanCollide = false end end end
+end))
+local flyOn, flySpeed, flyBV, flyBG = false, 60, nil, nil
+slider(main, "Fly speed", 20, 200, 60, function(v) flySpeed = v end)
+local function flyStop()
+	if flyBV then flyBV:Destroy() flyBV = nil end
+	if flyBG then flyBG:Destroy() flyBG = nil end
+	local h = hum() if h then h.PlatformStand = false end
+end
+toggle(main, "Fly", function(v)
+	flyOn = v
+	if not v then flyStop() end
+end)
+bind(RunService.RenderStepped:Connect(function()
+	if not flyOn then return end
+	local r, h = root(), hum()
+	if not (r and h) then return end
+	if not flyBV then
+		flyBV = mk("BodyVelocity", { MaxForce = Vector3.new(1e9, 1e9, 1e9), Velocity = Vector3.zero }, r)
+		flyBG = mk("BodyGyro", { MaxTorque = Vector3.new(1e9, 1e9, 1e9), P = 9e4 }, r)
+	end
+	h.PlatformStand = true
+	local c = workspace.CurrentCamera
+	local dir = h.MoveDirection
+	local v = Vector3.zero
+	if dir.Magnitude > 0 then
+		local look = c.CFrame.LookVector
+		local right = c.CFrame.RightVector
+		local f = look:Dot(dir) * look + right:Dot(dir) * right
+		v = f.Unit * flySpeed
+		if look.Y < -0.3 or look.Y > 0.3 then v = Vector3.new(v.X, look.Y * flySpeed * (look:Dot(dir) > 0 and 1 or -1), v.Z) end
+	end
+	flyBV.Velocity = v
+	flyBG.CFrame = c.CFrame
+end))
+header(main, "WORLD")
+local lightSaved
+toggle(main, "Full bright", function(v)
+	if v then
+		lightSaved = lightSaved or { Brightness = Lighting.Brightness, ClockTime = Lighting.ClockTime, FogEnd = Lighting.FogEnd, GlobalShadows = Lighting.GlobalShadows, Ambient = Lighting.Ambient }
+		Lighting.Brightness, Lighting.ClockTime, Lighting.FogEnd, Lighting.GlobalShadows = 2, 14, 1e6, false
+		Lighting.Ambient = Color3.fromRGB(200, 200, 200)
+	elseif lightSaved then
+		for k, val in pairs(lightSaved) do Lighting[k] = val end
+		lightSaved = nil
+	end
+end)
+toggle(main, "Anti AFK", function(v)
+	genv.CelestialSXAfk = v
+end, true)
+bind(lp.Idled:Connect(function()
+	if genv.CelestialSXAfk then
+		local vu = game:GetService("VirtualUser")
+		vu:CaptureController()
+		vu:ClickButton2(Vector2.new())
+	end
+end))
+
+------------------------------------------------------------------ TELEPORT
+local tp = addTab("Teleport", 3)
+header(tp, "PLACES")
+button(tp, "Teleport to campfire", function()
+	local f = findFolder({ "MainFire", "Campfire", "CampFire", "Camp", "Fire" })
+	local p = f and posOf(f)
+	if p then tpTo(p) else notify("SurvivalX", "Campfire not found") end
+end)
+button(tp, "Teleport to spawn", function()
+	local s = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
+	if s then tpTo(s.Position) else notify("SurvivalX", "Spawn not found") end
+end)
+header(tp, "PLAYERS")
+local pickedPlayer
+local function playerNames()
+	local out = {}
+	for _, p in ipairs(Players:GetPlayers()) do if p ~= lp then out[#out + 1] = p.Name end end
+	table.sort(out)
+	return out
+end
+picker(tp, "Player", playerNames, function(n) pickedPlayer = n end)
+button(tp, "Teleport to player", function()
+	local p = pickedPlayer and Players:FindFirstChild(pickedPlayer)
+	local r = p and p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+	if r then tpTo(r.Position) else notify("SurvivalX", "Pick a player first") end
+end)
+
+------------------------------------------------------------------ BRING ITEMS
+local bring = addTab("Bring Items", 4)
+header(bring, "ITEMS")
+note(bring, "Moves items near you. In some games only you can see the move. Pick an item name, then press Bring.", 52)
+local pickedItem
+local countWanted = 10
+picker(bring, "Item", itemNames, function(n) pickedItem = n end)
+slider(bring, "How many", 1, 40, 10, function(v) countWanted = v end)
+button(bring, "Bring selected item", function()
+	local f, r = itemsFolder(), root()
+	if not (f and r and pickedItem) then notify("SurvivalX", "Pick an item first") return end
+	local n = 0
+	for _, o in ipairs(f:GetChildren()) do
+		if o.Name == pickedItem then
+			n = n + 1
+			if n > countWanted then break end
+			local target = r.CFrame * CFrame.new((n % 5 - 2) * 2, 0, -5 - math.floor(n / 5) * 2)
+			moveItem(o, target)
+		end
+	end
+	notify("SurvivalX", "Moved " .. math.min(n, countWanted) .. " item(s)")
+end)
+button(bring, "Teleport to nearest selected item", function()
+	local f, r = itemsFolder(), root()
+	if not (f and r and pickedItem) then notify("SurvivalX", "Pick an item first") return end
+	local best, bd
+	for _, o in ipairs(f:GetChildren()) do
+		if o.Name == pickedItem then
+			local p = posOf(o)
+			if p then
+				local d = (p - r.Position).Magnitude
+				if not bd or d < bd then best, bd = p, d end
+			end
+		end
+	end
+	if best then tpTo(best) else notify("SurvivalX", "None found") end
+end)
+
+------------------------------------------------------------------ ESP
+local esp = addTab("ESP", 6)
+header(esp, "VISUALS")
+local espObjs = { items = {}, players = {}, enemies = {} }
+local function clearEsp(kind)
+	for _, o in ipairs(espObjs[kind]) do pcall(function() o:Destroy() end) end
+	espObjs[kind] = {}
+end
+local function tagFor(adornee, text, color, kind)
+	local h = mk("Highlight", { FillColor = color, OutlineColor = Color3.new(1, 1, 1), FillTransparency = 0.6, Adornee = adornee, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop }, gui)
+	espObjs[kind][#espObjs[kind] + 1] = h
+	local part = partOf(adornee)
+	if part then
+		local b = mk("BillboardGui", { AlwaysOnTop = true, Size = UDim2.fromOffset(120, 20), StudsOffset = Vector3.new(0, 3, 0), Adornee = part, MaxDistance = 500 }, gui)
+		label(b, text, 12, color, Enum.Font.GothamBold, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.4 })
+		espObjs[kind][#espObjs[kind] + 1] = b
+	end
+end
+local itemEsp, plrEsp = false, false
+local function refreshItemEsp()
+	clearEsp("items")
+	if not itemEsp then return end
+	local f = itemsFolder()
+	if not f then return end
+	local n = 0
+	for _, o in ipairs(f:GetChildren()) do
+		n = n + 1
+		if n > 120 then break end
+		tagFor(o, o.Name, Color3.fromRGB(255, 220, 90), "items")
+	end
+end
+local function refreshPlrEsp()
+	clearEsp("players")
+	if not plrEsp then return end
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= lp and p.Character then tagFor(p.Character, p.DisplayName, Color3.fromRGB(90, 200, 255), "players") end
+	end
+end
+toggle(esp, "Item ESP", function(v) itemEsp = v refreshItemEsp() end)
+toggle(esp, "Player ESP", function(v) plrEsp = v refreshPlrEsp() end)
+local enemyEsp = false
+local function refreshEnemyEsp()
+	clearEsp("enemies")
+	if not enemyEsp then return end
+	for i, m in ipairs(enemies()) do
+		if i > 60 then break end
+		tagFor(m, m.Name, Color3.fromRGB(255, 90, 90), "enemies")
+	end
+end
+toggle(esp, "Enemy ESP", function(v) enemyEsp = v refreshEnemyEsp() end)
+button(esp, "Refresh ESP", function() refreshItemEsp() refreshPlrEsp() refreshEnemyEsp() end)
+task.spawn(function()
+	while gui.Parent do
+		task.wait(6)
+		if itemEsp then pcall(refreshItemEsp) end
+		if plrEsp then pcall(refreshPlrEsp) end
+		if enemyEsp then pcall(refreshEnemyEsp) end
+	end
+end)
+
+------------------------------------------------------------------ MISC
+local misc = addTab("Misc", 7)
+header(misc, "SERVER")
+button(misc, "Rejoin server", function() TeleportService:Teleport(game.PlaceId, lp) end)
+button(misc, "Copy join script", function()
+	local s = ('game:GetService("TeleportService"):TeleportToPlaceInstance(%d, "%s")'):format(game.PlaceId, game.JobId)
+	if setclipboard then setclipboard(s) notify("SurvivalX", "Copied") end
+end)
+header(misc, "NOTES")
+note(misc, "Made by Yadsan_GodVerse. Keyless. All code written for Celestial.", 40)
+
+
+------------------------------------------------------------------ MAIN: automation
+header(main, "AUTOMATION (beta)")
+local fuelNames = { ["Log"] = true, ["Coal"] = true, ["Fuel Canister"] = true, ["Oil Barrel"] = true, ["Chair"] = false }
+local autoFuel = false
+toggle(main, "Auto fuel campfire (logs/coal/fuel)", function(v) autoFuel = v end)
+task.spawn(function()
+	while gui.Parent do
+		task.wait(2.5)
+		if autoFuel then
+			pcall(function()
+				local f, p = itemsFolder(), campfirePos()
+				if f and p then
+					local n = 0
+					for _, o in ipairs(f:GetChildren()) do
+						if fuelNames[o.Name] then
+							n = n + 1
+							if n > 4 then break end
+							moveItem(o, CFrame.new(p + Vector3.new(0, 6, 0)))
+							task.wait(0.15)
+						end
+					end
+				end
+			end)
+		end
+	end
+end)
+local autoFly = false
+toggle(main, "Auto collect fireflies", function(v) autoFly = v end)
+task.spawn(function()
+	while gui.Parent do
+		task.wait(1.5)
+		if autoFly then
+			pcall(function()
+				for _, o in ipairs(workspace:GetDescendants()) do
+					if o.Name:lower():find("firefl") and (o:IsA("Model") or o:IsA("BasePart")) then fire("FireflyToPlayer", o) end
+				end
+			end)
+		end
+	end
+end)
+button(main, "Skip night (night skip machine)", function() fire("RequestActivateNightSkipMachine") end)
+
+------------------------------------------------------------------ TELEPORT: chests, enemies
+header(tp, "CHESTS")
+local pickedChest
+picker(tp, "Chest", function()
+	local out = {}
+	for i, c in ipairs(chests()) do out[#out + 1] = c.Name .. " #" .. i end
+	return out
+end, function(n) pickedChest = tonumber(n:match("#(%d+)$")) end)
+button(tp, "Teleport to selected chest", function()
+	local c = pickedChest and chests()[pickedChest]
+	local p = c and posOf(c)
+	if p then tpTo(p) else notify("SurvivalX", "Pick a chest first") end
+end)
+button(tp, "Teleport to random chest", function()
+	local l = chests()
+	if #l == 0 then notify("SurvivalX", "No chests found") return end
+	local p = posOf(l[math.random(#l)])
+	if p then tpTo(p) end
+end)
+header(tp, "ENEMIES")
+local pickedEnemy
+picker(tp, "Enemy", function()
+	local out, seen = {}, {}
+	for _, m in ipairs(enemies()) do if not seen[m.Name] then seen[m.Name] = true out[#out + 1] = m.Name end end
+	table.sort(out)
+	return out
+end, function(n) pickedEnemy = n end)
+button(tp, "Teleport to enemy", function()
+	for _, m in ipairs(enemies()) do
+		if m.Name == pickedEnemy then
+			local p = posOf(m)
+			if p then tpTo(p) return end
+		end
+	end
+	notify("SurvivalX", "Enemy not found")
+end)
+
+------------------------------------------------------------------ BRING: chests and settings
+header(bring, "CHESTS")
+button(bring, "Bring all chests to me", function()
+	local r = root()
+	if not r then return end
+	for i, c in ipairs(chests()) do
+		moveItem(c, r.CFrame * CFrame.new((i % 6 - 3) * 3, 0, -6 - math.floor(i / 6) * 3))
+		task.wait(0.05)
+	end
+end)
+button(bring, "Open all chests (near prompts)", function()
+	local n = 0
+	for _, c in ipairs(chests()) do
+		for _, d in ipairs(c:GetDescendants()) do
+			if d:IsA("ProximityPrompt") and fireproximityprompt then pcall(fireproximityprompt, d) n = n + 1 end
+		end
+	end
+	notify("SurvivalX", "Fired " .. n .. " prompt(s)")
+end)
+header(bring, "BRING WITH THE GAME'S DRAG")
+note(bring, "Uses the game's own drag remotes. The 'Bring selected item' button above already uses them.", 40)
+
+------------------------------------------------------------------ COMBAT
+local combat = addTab("Combat", 5)
+header(combat, "SURVIVAL")
+local god = false
+toggle(combat, "Godmode (beta)", function(v)
+	god = v
+	if v then fire("DamagePlayer", 0 / 0) end
+end)
+bind(RunService.Heartbeat:Connect(function()
+	if god then local h = hum() if h and h.Health < h.MaxHealth then h.Health = h.MaxHealth end end
+end))
+header(combat, "KILL AURA (beta)")
+local kaOn, kaRadius = false, 60
+toggle(combat, "Kill aura", function(v) kaOn = v end)
+slider(combat, "Aura radius", 10, 150, 60, function(v) kaRadius = v end)
+task.spawn(function()
+	local n = 0
+	while gui.Parent do
+		task.wait(0.25)
+		if kaOn then
+			pcall(function()
+				local r, c = root(), char()
+				local tool = c and c:FindFirstChildOfClass("Tool")
+				if not (r and tool) then return end
+				for _, m in ipairs(enemies()) do
+					local p = posOf(m)
+					if p and (p - r.Position).Magnitude <= kaRadius then
+						n = n + 1
+						fire("ToolDamageObject", m, tool, tostring(n) .. "_" .. lp.UserId, r.CFrame)
+					end
+				end
+			end)
+		end
+	end
+end)
+note(combat, "Hold a weapon in your hand for Kill aura. If the game changed its damage remote, it may do nothing.", 52)
+
+------------------------------------------------------------------ STATS
+local stats = addTab("Stats", 8)
+header(stats, "LIVE")
+local sl = {}
+for i, n in ipairs({ "Players", "FPS", "Ping", "Enemies near", "Items on map" }) do
+	local f = row(stats, 30)
+	label(f, n, 12, C.dim, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(10, 0), Size = UDim2.new(0.5, 0, 1, 0) })
+	sl[n] = label(f, "-", 13, C.text, Enum.Font.GothamBold, { Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.new(0.5, -10, 1, 0), TextXAlignment = Enum.TextXAlignment.Right })
+end
+local frames, last = 0, os.clock()
+bind(RunService.RenderStepped:Connect(function() frames = frames + 1 end))
+task.spawn(function()
+	while gui.Parent do
+		task.wait(1)
+		local now = os.clock()
+		local fps = math.floor(frames / (now - last) + 0.5)
+		frames, last = 0, now
+		pcall(function()
+			sl["Players"].Text = tostring(#Players:GetPlayers())
+			sl["FPS"].Text = tostring(fps)
+			sl["Ping"].Text = math.floor(lp:GetNetworkPing() * 1000) .. " ms"
+			local r, n = root(), 0
+			for _, m in ipairs(enemies()) do local p = posOf(m) if r and p and (p - r.Position).Magnitude < 80 then n = n + 1 end end
+			sl["Enemies near"].Text = tostring(n)
+			local f = itemsFolder()
+			sl["Items on map"].Text = tostring(f and #f:GetChildren() or 0)
+		end)
+	end
+end)
+
+------------------------------------------------------------------ start / cleanup
+genv.CelestialSurvivalX = function()
+	for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
+	flyOn, noclip, itemEsp, plrEsp, enemyEsp = false, false, false, false, false
+	flyStop()
+	clearEsp("items") clearEsp("players") clearEsp("enemies")
+	if lightSaved then for k, v in pairs(lightSaved) do pcall(function() Lighting[k] = v end) end end
+	genv.CelestialSXAfk = nil
+	genv.CelestialSurvivalX = nil
+	pcall(function() gui:Destroy() end)
+end
+tabs.Home.btn.BackgroundTransparency = 0
+tabs.Home.btn.TextColor3 = C.text
+tabs.Home.page.Visible = true
+notify("Celestial SurvivalX", "Loaded. Owner: Yadsan_GodVerse")
